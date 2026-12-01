@@ -42,20 +42,83 @@ services:
       DB_USER: postgres
       DB_PASSWORD: postgres
       IA_SERVICE_URL: http://ia-service:8000
+      # AF: fila de treinamento + token das ferramentas do agente
+      RABBITMQ_HOST: rabbitmq
+      AGENTE_TOKEN: ${AGENTE_TOKEN:-dev-token-agente}
     ports:
       - "8080:8080"
     depends_on:
       db:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    # AF / Caso 2: limites proprios -> treino e agentes (em outros containers) nao roubam CPU do transacional
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1g
 
   # B1 / Desafio 3: servico Python de IA. Se parar (docker compose stop ia-service),
   # o Core continua funcionando e /recomendacoes responde em modo degradado.
+  # AF: tambem serve classificacao (/classificar), RAG (/rag/recomendar) e agente (/agente/orientar).
+  # Sem GEMINI_API_KEY no .env, o RAG e o agente respondem em modo degradado (so trechos dos documentos).
   ia-service:
     build: ./ia-service
     container_name: gamificacao-ia
     restart: unless-stopped
+    environment:
+      MODEL_PATH: /srv/modelos/classificador.joblib
+      CORE_URL: http://app:8080
+      AGENTE_TOKEN: ${AGENTE_TOKEN:-dev-token-agente}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+    volumes:
+      - modelos:/srv/modelos
     ports:
       - "8000:8000"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768m
+
+  # AF / RF05 + RNF02: broker da fila de treinamento. Painel em http://localhost:15672 (guest/guest).
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: gamificacao-rabbitmq
+    restart: unless-stopped
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # AF / RF05: treina o modelo FORA do Core (Caso 2: isolamento). Se parar (docker compose stop ml-worker),
+  # o Core continua aceitando treinos (202) e as mensagens esperam na fila duravel ate ele voltar (RNF02).
+  ml-worker:
+    build: ./ia-service
+    container_name: gamificacao-ml-worker
+    restart: unless-stopped
+    command: ["python", "-m", "app.worker"]
+    environment:
+      MODEL_PATH: /srv/modelos/classificador.joblib
+      RABBITMQ_HOST: rabbitmq
+    volumes:
+      - modelos:/srv/modelos
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768m
 
   # B1 / Desafio 5: broker MQTT para os dispositivos dos laboratorios (config de laboratorio: sem TLS).
   mosquitto:
@@ -109,6 +172,20 @@ services:
     depends_on:
       - prometheus
 
+  # AF: teste de carga (RNF01: 300 usuarios, p95 <= 2 s). So sobe com: docker compose --profile carga run --rm k6
+  k6:
+    image: grafana/k6:0.54.0
+    profiles: ["carga"]
+    environment:
+      BASE_URL: http://app:8080
+    volumes:
+      - ./carga:/scripts:ro
+    command: ["run", "/scripts/af-300-usuarios.js"]
+    depends_on:
+      - app
+
 volumes:
   postgres_data:
   mosquitto_data:
+  rabbitmq_data:
+  modelos:
