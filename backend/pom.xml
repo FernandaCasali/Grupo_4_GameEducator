@@ -45,6 +45,12 @@
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
 
+        <!-- AF / RF05 + RNF02: fila RabbitMQ para o treinamento assincrono do modelo de ML -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-amqp</artifactId>
+        </dependency>
+
         <!-- ArchUnit: testes que verificam as fronteiras entre modulos (B1 / Desafio 1) -->
         <!-- D6 / Observabilidade: Actuator expoe /actuator/*, Micrometer formata as metricas para o Prometheus -->
         <dependency>

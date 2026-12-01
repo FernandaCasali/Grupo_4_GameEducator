@@ -38,4 +38,20 @@ __pycache__/
 .pytest_cache/
 .venv/
 relatorio-pytest.xml
+
+### Frontend (Vue + Vite) ###
 node_modules/
+frontend/dist/
+
+### Modelos de ML gerados (AF) ###
+*.joblib
+ia-service/modelos/
+
+### Segredos locais (AF: GEMINI_API_KEY, AGENTE_TOKEN) ###
+
+.env
+.env.*
+!.env.example
+
+### Arquivos locais de apoio (fora do repositorio) ###
+Claude outputs/

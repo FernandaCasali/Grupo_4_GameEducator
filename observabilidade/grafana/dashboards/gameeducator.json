@@ -2,7 +2,7 @@
   "uid": "gameeducator",
   "title": "GameEducator - Core",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "5s",
   "time": {
     "from": "now-15m",
@@ -140,7 +140,7 @@
     {
       "id": 5,
       "type": "timeseries",
-      "title": "Ranking (GET /api/ranking) - latencia p50 / p95",
+      "title": "Ranking (GET /api/ranking) - latencia media e p95",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -170,8 +170,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.50, sum(rate(http_server_requests_seconds_bucket{uri=\"/api/ranking\"}[1m])) by (le))",
-          "legendFormat": "p50"
+          "expr": "sum(rate(http_server_requests_seconds_sum{uri=\"/api/ranking\"}[1m])) / sum(rate(http_server_requests_seconds_count{uri=\"/api/ranking\"}[1m]))",
+          "legendFormat": "media"
         },
         {
           "refId": "B",
@@ -181,6 +181,15 @@
           },
           "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{uri=\"/api/ranking\"}[1m])) by (le))",
           "legendFormat": "p95"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max_over_time(http_server_requests_seconds_max{uri=\"/api/ranking\"}[1m])",
+          "legendFormat": "maximo"
         }
       ]
     },
@@ -225,7 +234,7 @@
     {
       "id": 7,
       "type": "timeseries",
-      "title": "Latencia HTTP p95 (por endpoint)",
+      "title": "Latencia HTTP media (por endpoint)",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -255,7 +264,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{uri!~\"/actuator.*\"}[1m])) by (le, uri))",
+          "expr": "sum(rate(http_server_requests_seconds_sum{uri!~\"/actuator.*\"}[1m])) by (uri) / sum(rate(http_server_requests_seconds_count{uri!~\"/actuator.*\"}[1m])) by (uri)",
           "legendFormat": "{{uri}}"
         }
       ]
@@ -380,6 +389,189 @@
           },
           "expr": "process_cpu_usage",
           "legendFormat": "cpu"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "row",
+      "title": "AF - IA (classificacao, RAG, agente, treino)",
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Classificacoes por origem (ML x FALLBACK_REGRA)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(gameeducator_classificacoes_total[1m])) by (origem)",
+          "legendFormat": "{{origem}}"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "AF RNF01 - p95 classificacao e RAG (meta <= 2 s)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 29,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{uri=\"/api/alunos/{id}/competencia\"}[1m])) by (le))",
+          "legendFormat": "p95 classificacao"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{uri=\"/api/alunos/{id}/recomendacoes-rag\"}[1m])) by (le))",
+          "legendFormat": "p95 RAG"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Treinamentos (solicitados x finalizados)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(increase(gameeducator_treinamentos_solicitados_total[5m]))",
+          "legendFormat": "solicitados"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(increase(gameeducator_treinamentos_finalizados_total[5m])) by (status)",
+          "legendFormat": "finalizados {{status}}"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Caso 2 - p95 transacional (meta <= 300 ms)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 37,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{uri=~\"/api/ranking|/api/alunos.*\", uri!~\".*(competencia|recomendacoes|orientacao|consentimento|auditoria).*\"}[1m])) by (le))",
+          "legendFormat": "p95 transacional (sem endpoints de IA)"
         }
       ]
     }
