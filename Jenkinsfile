@@ -1,6 +1,6 @@
 // B1 / Desafio 6 - CI/CD (ADR-006)
 // Pipeline unico do monorepo, com um estagio de teste por componente rodando em paralelo:
-//   Core Java (JUnit + ArchUnit + JaCoCo 100%) | ia-service (pytest) | iot-gateway (pytest)
+//   Core Java (JUnit + ArchUnit + JaCoCo 100%) | Gateway (JUnit + JaCoCo 100%) | ia-service (pytest) | iot-gateway (pytest)
 // No Jenkins: Novo item -> Pipeline -> "Pipeline script from SCM" -> Git -> este repositorio,
 // Branch: a branch do B1, Script Path: Jenkinsfile
 pipeline {
@@ -40,6 +40,21 @@ pipeline {
                     }
                 }
 
+                stage('Gateway') {
+                    steps {
+                        dir('gateway') {
+                            // AF: API Gateway (Spring Cloud Gateway) - testes de rota/CORS/timeout + JaCoCo 100%
+                            script { executar('mvn -B clean verify') }
+                        }
+                    }
+                    post {
+                        always {
+                            junit allowEmptyResults: true, testResults: 'gateway/target/surefire-reports/*.xml'
+                            recordCoverage tools: [[parser: 'JACOCO', pattern: 'gateway/target/site/jacoco/jacoco.xml']]
+                        }
+                    }
+                }
+
                 stage('ia-service (Python)') {
                     steps {
                         dir('ia-service') {
@@ -68,10 +83,10 @@ pipeline {
             }
         }
 
-        stage('Artefato do Core') {
+        stage('Artefatos (Core e Gateway)') {
             steps {
-                // o jar ja foi gerado pelo "verify"; aqui so e arquivado no Jenkins
-                archiveArtifacts artifacts: 'backend/target/*.jar', fingerprint: true
+                // os jars ja foram gerados pelo "verify"; aqui so sao arquivados no Jenkins
+                archiveArtifacts artifacts: 'backend/target/*.jar, gateway/target/*.jar', fingerprint: true
             }
         }
 

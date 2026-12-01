@@ -34,6 +34,7 @@ C4Container
     Person(ops, "Equipe de operação")
 
     System_Boundary(s, "GameEducator") {
+        Container(gw, "API Gateway", "Spring Cloud Gateway (WebMVC) + Boot 4.2", "Ponto único de entrada :8088 — rotas, CORS, timeout por rota, correlation-id")
         Container(core, "Core", "Java 21 + Spring Boot 4 + Spring AI", "Módulos: aluno, cursos, moedas, ranking... + classificacao, recomendacao (RAG), agentes, treinamento, feedback (Spring AI)")
         ContainerDb(db, "PostgreSQL", "16", "Dados transacionais")
         Container(ia, "ia-service", "Python + FastAPI", "/classificar (modelo em memória), /rag/recomendar, /agente/orientar")
@@ -44,7 +45,9 @@ C4Container
     }
     System_Ext(gemini, "Google Gemini", "LLM (API)")
 
-    Rel(colab, core, "Usa", "HTTPS/JSON")
+    Rel(colab, gw, "Usa (front e API)", "HTTP/JSON :8088")
+    Rel(gw, core, "/api/**, Swagger", "HTTP + timeout 35 s")
+    Rel(gw, ia, "/ia/** (sem o prefixo)", "HTTP + timeout 35 s")
     Rel(core, db, "Lê e grava", "JDBC")
     Rel(core, ia, "Classificação, RAG, agente", "HTTP/JSON + timeout + fallback")
     Rel(ia, core, "Ferramentas do agente", "HTTP + X-Agente-Token")
@@ -60,7 +63,44 @@ C4Container
     Rel(ops, obs, "Visualiza")
 ```
 
-## 3. ASRs (requisitos arquiteturalmente significativos)
+## 3. Microservices e Gateway
+
+O sistema roda como **serviços independentes**, cada um no seu container, com deploy, recursos (CPU/memória) e escala próprios:
+
+| Serviço | Tecnologia | O que faz | Como se comunica |
+|---|---|---|---|
+| **gateway** | Spring Cloud Gateway Server WebMVC (Boot 4.2) | Ponto único de entrada (`:8088`): roteia, aplica CORS, timeout por rota e correlation-id | HTTP síncrono para Core, ia-service e front |
+| **app (Core)** | Spring Boot 4.1 + Spring AI | Regras de negócio (monólito modular hexagonal): alunos, cursos, moedas, ranking, classificação, RAG, agentes, treino, feedback | HTTP com o ia-service; AMQP com o ml-worker; JDBC com o PostgreSQL |
+| **ia-service** | Python + FastAPI | Inferência do modelo de ML, RAG com Gemini, agente | HTTP (chamado pelo Core e pelo gateway; chama as ferramentas do Core) |
+| **ml-worker** | Python + scikit-learn | Treina o modelo fora do Core | AMQP (consome e publica no RabbitMQ) |
+| **frontend** | Vue 3 + Vite (nginx) | Telas do colaborador | HTTP para o gateway |
+| **rabbitmq** | RabbitMQ 3.13 | Fila durável do treino | AMQP |
+
+**Por que um gateway:**
+
+- **Ponto único de entrada.** O front e o k6 conhecem só `http://localhost:8088`. Os endereços internos (`app:8080`, `ia-service:8000`) podem mudar, escalar ou ser trocados sem mexer nos clientes.
+- **CORS centralizado.** Só o gateway responde CORS (inclusive o preflight). O header `Origin` é removido antes de repassar, para o Core não responder CORS de novo (o navegador recusaria dois `Access-Control-Allow-Origin`).
+- **Timeout por rota.** Cada rota tem um circuit breaker (Resilience4J) com TimeLimiter próprio: `core` e `ia` 35 s (cobrem o agente, que o Core espera por até 30 s), `docs` e `frontend` 10 s. Estourou o tempo: **504** em JSON. Serviço fora ou circuito aberto: **503** em JSON, nunca 500.
+- **Observabilidade.** O filtro `CorrelationIdFilter` reaproveita ou gera o `X-Correlation-Id`, repassa ao serviço, devolve na resposta e registra `método caminho -> status em X ms`. O gateway tem `/actuator/health`.
+- **Escala.** As chamadas do proxy usam threads virtuais (Tomcat e circuit breaker), então os 300 usuários do k6 não esgotam um pool fixo de threads.
+- **Rate limit:** não implementado na PoC. O Spring Cloud Gateway tem filtro pronto (Bucket4j) para quando for preciso.
+
+| Rota no gateway | Destino |
+|---|---|
+| `/api/**` | `app:8080` (Core) |
+| `/ia/**` | `ia-service:8000`, sem o `/ia` (ex.: `/ia/health` → `/health`) |
+| `/swagger-ui/**`, `/swagger-ui.html`, `/v3/api-docs/**` | `app:8080` |
+| `/actuator/health` | o próprio gateway |
+| `/` e o resto | `frontend:80` (container criado na etapa do front) |
+
+### ADR-AF6 — API Gateway com Spring Cloud Gateway em versão própria do Spring Boot
+
+- **Contexto:** a arquitetura de microservices pede um gateway. O Core usa Spring Boot 4.1.1, e nenhum release train do Spring Cloud suporta o Boot 4.1: o 2025.1 usa o Boot 4.0 e o 2026.0 usa o Boot 4.2.
+- **Decisão:** o gateway é **outro microservice, com o seu próprio `pom`**. Usa o par oficialmente suportado Spring Boot **4.2.0** + Spring Cloud **2026.0.0** (Gateway Server WebMVC 5.1.0). O Core segue no 4.1.1. O timeout por rota vem do circuit breaker com TimeLimiter, porque o gateway WebMVC só tem timeout global no cliente HTTP.
+- **Alternativas:** nginx (mais leve, mas sem testes Java, sem circuit breaker e sem actuator); forçar o Spring Cloud 2025.1 sobre o Boot 4.1 desligando o verificador de compatibilidade (combinação não suportada).
+- **Consequências:** (+) mostra na prática a independência dos microservices (cada um com a sua versão); 14 testes de integração com serviços falsos e JaCoCo 100%; estágio próprio no Jenkins; (−) duas versões do Spring Boot para acompanhar; um salto de rede a mais em cada chamada.
+
+## 4. ASRs (requisitos arquiteturalmente significativos)
 
 | ASR | Estímulo | Resposta esperada | Medida |
 |---|---|---|---|
@@ -70,7 +110,7 @@ C4Container
 | ASR-AF4 Isolamento (Caso 2) | Carga de IA + treino rodando | Operações transacionais não pioram | p95 transacional ≤ 300 ms (k6, threshold `grupo:transacional`) |
 | ASR-AF5 Degradação | ia-service ou Gemini fora | Core continua no ar, respostas marcadas `degradado: true` | 0 erros 5xx no Core |
 
-## 4. ADRs
+## 5. ADRs
 
 ### ADR-AF1 — Treino assíncrono com RabbitMQ, publicado pelo Core
 
@@ -108,7 +148,7 @@ C4Container
 - **Alternativas:** mover todo o LLM para o Spring AI (reescrever RAG e agente em Java); chamar o ia-service também para o feedback (mais um ponto de falha e sem Spring AI).
 - **Consequências:** (+) requisito atendido com a integração oficial do Spring AI, testável com mock do `ChatClient` e sem quebrar a subida sem chave; (−) dois clientes de LLM para manter (SDK `google-genai` no Python e Spring AI no Java), com o mesmo `GEMINI_MODEL` e a mesma chave.
 
-## 5. Como rodar
+## 6. Como rodar
 
 ```bash
 cp .env.example .env          # opcional: coloque sua GEMINI_API_KEY (o .env não vai para o git)
@@ -117,12 +157,15 @@ docker compose up --build
 
 | O quê | Onde |
 |---|---|
-| Swagger | http://localhost:8080/swagger-ui/index.html |
+| **API Gateway (entrada única)** | http://localhost:8088 — ex.: http://localhost:8088/api/alunos, http://localhost:8088/ia/health |
+| Swagger (pelo gateway) | http://localhost:8088/swagger-ui/index.html |
+| Saúde do gateway | http://localhost:8088/actuator/health |
+| Swagger direto no Core (debug) | http://localhost:8080/swagger-ui/index.html |
 | RabbitMQ | http://localhost:15672 (`guest`/`guest`) |
 | ia-service | http://localhost:8000/docs |
 | Grafana | http://localhost:3000 → GameEducator → linha **AF - IA** |
 
-## 6. Roteiro de evidências (prints para `docs/af/evidencias/`)
+## 7. Roteiro de evidências (prints para `docs/af/evidencias/`)
 
 1. **RF02:** crie um aluno e chame `POST /api/alunos/1/competencia` com `{"notaAvaliacao": 8.5}` → `origem: "ML"` e probabilidades.
 2. **Degradação:** `docker compose stop ia-service` → mesma chamada responde `origem: "FALLBACK_REGRA"`, `degradado: true`. Depois `docker compose start ia-service`.
