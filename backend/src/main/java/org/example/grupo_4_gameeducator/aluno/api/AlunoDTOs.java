@@ -14,6 +14,9 @@ public class AlunoDTOs {
             @Min(value = 0, message = "limite do plano nao pode ser negativo") int planoLimiteCursos
     ) {}
 
+    /** Visao resumida do aluno para leituras em volume (ranking). */
+    public record AlunoResumo(Long id, String nome, int totalCursos, int saldoMoedas) {}
+
     public record AlunoResponse(
             Long id,
             String nome,

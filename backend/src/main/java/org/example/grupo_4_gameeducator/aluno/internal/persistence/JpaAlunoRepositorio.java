@@ -36,6 +36,13 @@ public class JpaAlunoRepositorio implements AlunoRepositorio {
     }
 
     @Override
+    public List<Resumo> listarResumos() {
+        return jpa.listarResumos().stream()
+                .map(p -> new Resumo(p.getId(), p.getNome(), p.getTotalCursos(), p.getSaldoMoedas()))
+                .toList();
+    }
+
+    @Override
     public Optional<Registro> buscar(Long id) {
         return jpa.findById(id).map(this::paraRegistro);
     }

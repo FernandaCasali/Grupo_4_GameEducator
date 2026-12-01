@@ -21,4 +21,12 @@ public interface AlunoRepositorio {
 
     /** Aluno de dominio + identificador atribuido pela persistencia. */
     record Registro(Long id, Aluno aluno) {}
+
+    /**
+     * AF / Estudo de caso 2 (RNF02): leitura LEVE para o ranking - so id, nome, cursos e moedas.
+     * Nao carrega as colecoes do aluno (o N+1 medido no D6 com 1000 alunos).
+     */
+    List<Resumo> listarResumos();
+
+    record Resumo(Long id, String nome, int totalCursos, int saldoMoedas) {}
 }

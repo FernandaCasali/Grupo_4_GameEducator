@@ -140,4 +140,24 @@ class JpaAlunoRepositorioTest {
         assertEquals(1, entity.getHistoricoMoedas().size());
         verify(jpa).save(entity);
     }
+
+    @Test
+    void deveListarResumosPelaProjecaoSemCarregarEntidades() {
+        AlunoRepository.ResumoProjection projecao = new AlunoRepository.ResumoProjection() {
+            public Long getId() { return 7L; }
+            public String getNome() { return "Bia"; }
+            public int getTotalCursos() { return 3; }
+            public int getSaldoMoedas() { return 10; }
+        };
+        when(jpa.listarResumos()).thenReturn(List.of(projecao));
+
+        var resumos = adapter.listarResumos();
+
+        assertEquals(1, resumos.size());
+        assertEquals(7L, resumos.get(0).id());
+        assertEquals("Bia", resumos.get(0).nome());
+        assertEquals(3, resumos.get(0).totalCursos());
+        assertEquals(10, resumos.get(0).saldoMoedas());
+        verify(jpa, never()).findAll();
+    }
 }
