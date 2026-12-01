@@ -35,6 +35,13 @@ public class InMemoryAlunoRepositorio implements AlunoRepositorio {
     }
 
     @Override
+    public List<Resumo> listarResumos() {
+        List<Resumo> lista = new ArrayList<>();
+        dados.forEach((id, a) -> lista.add(new Resumo(id, a.getNome(), a.getTotalCursos(), a.getSaldoMoedas())));
+        return lista;
+    }
+
+    @Override
     public Optional<Registro> buscar(Long id) {
         return Optional.ofNullable(dados.get(id)).map(a -> new Registro(id, a));
     }

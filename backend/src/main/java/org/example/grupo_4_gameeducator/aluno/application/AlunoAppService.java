@@ -1,6 +1,7 @@
 package org.example.grupo_4_gameeducator.aluno.application;
 
 import org.example.grupo_4_gameeducator.aluno.api.AlunoDTOs.AlunoResponse;
+import org.example.grupo_4_gameeducator.aluno.api.AlunoDTOs.AlunoResumo;
 import org.example.grupo_4_gameeducator.aluno.api.AlunoDTOs.CriarAlunoRequest;
 import org.example.grupo_4_gameeducator.aluno.api.AlunoGateway;
 import org.example.grupo_4_gameeducator.aluno.application.AlunoRepositorio.Registro;
@@ -35,6 +36,13 @@ public class AlunoAppService implements AlunoGateway {
     @Override
     public List<AlunoResponse> listarTodos() {
         return repositorio.listar().stream().map(this::toResponse).toList();
+    }
+
+    @Override
+    public List<AlunoResumo> listarResumos() {
+        return repositorio.listarResumos().stream()
+                .map(r -> new AlunoResumo(r.id(), r.nome(), r.totalCursos(), r.saldoMoedas()))
+                .toList();
     }
 
     @Override

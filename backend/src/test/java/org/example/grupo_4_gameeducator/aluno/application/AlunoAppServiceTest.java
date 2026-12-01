@@ -89,4 +89,21 @@ class AlunoAppServiceTest {
 
         assertTrue(resp.premium());
     }
+
+    @Test
+    void deveListarResumosSomenteComOsDadosDoRanking() {
+        var criado = service.criar(new CriarAlunoRequest("Carolina", "Basico", 10));
+        service.atualizar(criado.id(), aluno -> {
+            aluno.setTotalCursos(3);
+            aluno.adicionarMoedas(40);
+        });
+
+        var resumos = service.listarResumos();
+
+        assertEquals(1, resumos.size());
+        assertEquals(criado.id(), resumos.get(0).id());
+        assertEquals("Carolina", resumos.get(0).nome());
+        assertEquals(3, resumos.get(0).totalCursos());
+        assertEquals(40, resumos.get(0).saldoMoedas());
+    }
 }

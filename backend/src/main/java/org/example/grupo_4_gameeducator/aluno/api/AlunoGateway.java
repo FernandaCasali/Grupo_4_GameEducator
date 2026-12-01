@@ -1,6 +1,7 @@
 package org.example.grupo_4_gameeducator.aluno.api;
 
 import org.example.grupo_4_gameeducator.aluno.api.AlunoDTOs.AlunoResponse;
+import org.example.grupo_4_gameeducator.aluno.api.AlunoDTOs.AlunoResumo;
 import org.example.grupo_4_gameeducator.aluno.domain.Aluno;
 
 import java.util.List;
@@ -13,6 +14,9 @@ import java.util.function.Consumer;
 public interface AlunoGateway {
 
     List<AlunoResponse> listarTodos();
+
+    /** Leitura leve (1 consulta, sem colecoes) para o ranking. */
+    List<AlunoResumo> listarResumos();
 
     AlunoResponse buscarPorId(Long id);
 

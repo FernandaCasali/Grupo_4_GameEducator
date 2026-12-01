@@ -1,6 +1,6 @@
 package org.example.grupo_4_gameeducator.ranking.application;
 
-import org.example.grupo_4_gameeducator.aluno.api.AlunoDTOs.AlunoResponse;
+import org.example.grupo_4_gameeducator.aluno.api.AlunoDTOs.AlunoResumo;
 import org.example.grupo_4_gameeducator.aluno.api.AlunoGateway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -9,7 +9,6 @@ import org.mockito.InjectMocks;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
@@ -23,13 +22,13 @@ class RankingAppServiceTest {
     @InjectMocks
     private RankingAppService service;
 
-    private AlunoResponse aluno(long id, String nome, int cursos, int moedas) {
-        return new AlunoResponse(id, nome, "Basico", cursos, false, moedas, false, List.of(), Set.of(), List.of());
+    private AlunoResumo aluno(long id, String nome, int cursos, int moedas) {
+        return new AlunoResumo(id, nome, cursos, moedas);
     }
 
     @Test
     void deveOrdenarPorPontuacaoDecrescente() {
-        when(alunos.listarTodos()).thenReturn(List.of(
+        when(alunos.listarResumos()).thenReturn(List.of(
                 aluno(1, "Ana", 0, 50),     // 50
                 aluno(2, "Bia", 3, 10),     // 310
                 aluno(3, "Caio", 1, 120))); // 220
@@ -43,7 +42,7 @@ class RankingAppServiceTest {
 
     @Test
     void deveDesempatarPorNome() {
-        when(alunos.listarTodos()).thenReturn(List.of(
+        when(alunos.listarResumos()).thenReturn(List.of(
                 aluno(1, "Zeca", 1, 0),
                 aluno(2, "Ana", 1, 0)));
 
@@ -55,8 +54,17 @@ class RankingAppServiceTest {
 
     @Test
     void deveRetornarListaVaziaSemAlunos() {
-        when(alunos.listarTodos()).thenReturn(List.of());
+        when(alunos.listarResumos()).thenReturn(List.of());
 
         assertTrue(service.listar().isEmpty());
+    }
+
+    @Test
+    void naoCarregaOAlunoCompletoNoRanking() {
+        when(alunos.listarResumos()).thenReturn(List.of(aluno(1, "Ana", 1, 0)));
+
+        service.listar();
+
+        org.mockito.Mockito.verify(alunos, org.mockito.Mockito.never()).listarTodos();
     }
 }
