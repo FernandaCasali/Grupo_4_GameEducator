@@ -3,7 +3,8 @@ package org.example.grupo_4_gameeducator;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
+// Sem broker nos testes: o listener do RabbitMQ nao sobe (as filas so sao declaradas na 1a conexao).
+@SpringBootTest(properties = "spring.rabbitmq.listener.simple.auto-startup=false")
 class Grupo4GameEducatorApplicationTests {
 
     @Test
@@ -19,7 +20,8 @@ class Grupo4GameEducatorApplicationTests {
                 "--spring.datasource.url=jdbc:h2:mem:testdb-main",
                 "--spring.datasource.driver-class-name=org.h2.Driver",
                 "--spring.datasource.username=sa",
-                "--spring.datasource.password="
+                "--spring.datasource.password=",
+                "--spring.rabbitmq.listener.simple.auto-startup=false"
         });
     }
 
