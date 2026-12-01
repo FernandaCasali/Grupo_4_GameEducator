@@ -34,6 +34,7 @@ C4Container
     Person(ops, "Equipe de operação")
 
     System_Boundary(s, "GameEducator") {
+        Container(fe, "Front-end", "Vue 3 + Vite (nginx)", "Dashboard do B1 + telas da AF")
         Container(gw, "API Gateway", "Spring Cloud Gateway (WebMVC) + Boot 4.2", "Ponto único de entrada :8088 — rotas, CORS, timeout por rota, correlation-id")
         Container(core, "Core", "Java 21 + Spring Boot 4 + Spring AI", "Módulos: aluno, cursos, moedas, ranking... + classificacao, recomendacao (RAG), agentes, treinamento, feedback (Spring AI)")
         ContainerDb(db, "PostgreSQL", "16", "Dados transacionais")
@@ -45,7 +46,9 @@ C4Container
     }
     System_Ext(gemini, "Google Gemini", "LLM (API)")
 
-    Rel(colab, gw, "Usa (front e API)", "HTTP/JSON :8088")
+    Rel(colab, gw, "Usa (navegador)", "HTTP :8088")
+    Rel(gw, fe, "/ (telas)", "HTTP")
+    Rel(fe, gw, "Chama a API (no navegador)", "HTTP/JSON :8088")
     Rel(gw, core, "/api/**, Swagger", "HTTP + timeout 35 s")
     Rel(gw, ia, "/ia/** (sem o prefixo)", "HTTP + timeout 35 s")
     Rel(core, db, "Lê e grava", "JDBC")
@@ -73,7 +76,7 @@ O sistema roda como **serviços independentes**, cada um no seu container, com d
 | **app (Core)** | Spring Boot 4.1 + Spring AI | Regras de negócio (monólito modular hexagonal): alunos, cursos, moedas, ranking, classificação, RAG, agentes, treino, feedback | HTTP com o ia-service; AMQP com o ml-worker; JDBC com o PostgreSQL |
 | **ia-service** | Python + FastAPI | Inferência do modelo de ML, RAG com Gemini, agente | HTTP (chamado pelo Core e pelo gateway; chama as ferramentas do Core) |
 | **ml-worker** | Python + scikit-learn | Treina o modelo fora do Core | AMQP (consome e publica no RabbitMQ) |
-| **frontend** | Vue 3 + Vite (nginx) | Telas do colaborador | HTTP para o gateway |
+| **frontend** | Vue 3 + Vite + Vue Router (nginx) | Telas do colaborador: dashboard do B1 + telas da AF (competência, treino, RAG, agente, feedback) | HTTP para o gateway |
 | **rabbitmq** | RabbitMQ 3.13 | Fila durável do treino | AMQP |
 
 **Por que um gateway:**
@@ -91,7 +94,7 @@ O sistema roda como **serviços independentes**, cada um no seu container, com d
 | `/ia/**` | `ia-service:8000`, sem o `/ia` (ex.: `/ia/health` → `/health`) |
 | `/swagger-ui/**`, `/swagger-ui.html`, `/v3/api-docs/**` | `app:8080` |
 | `/actuator/health` | o próprio gateway |
-| `/` e o resto | `frontend:80` (container criado na etapa do front) |
+| `/` e o resto | `frontend:80` (nginx; rotas do Vue como `/competencia` caem no `index.html`) |
 
 ### ADR-AF6 — API Gateway com Spring Cloud Gateway em versão própria do Spring Boot
 
@@ -157,7 +160,9 @@ docker compose up --build
 
 | O quê | Onde |
 |---|---|
-| **API Gateway (entrada única)** | http://localhost:8088 — ex.: http://localhost:8088/api/alunos, http://localhost:8088/ia/health |
+| **Front (pelo gateway)** | http://localhost:8088 — telas Início, Competência, Treinamento, Recomendação (RAG), Agente e Feedback (Spring AI) |
+| Front direto (nginx) | http://localhost:5173 — chama a API pelo gateway (`VITE_API_URL=http://localhost:8088`, definido no build) |
+| **API Gateway (entrada única)** | http://localhost:8088/api/... e http://localhost:8088/ia/... — ex.: http://localhost:8088/api/alunos, http://localhost:8088/ia/health |
 | Swagger (pelo gateway) | http://localhost:8088/swagger-ui/index.html |
 | Saúde do gateway | http://localhost:8088/actuator/health |
 | Swagger direto no Core (debug) | http://localhost:8080/swagger-ui/index.html |
