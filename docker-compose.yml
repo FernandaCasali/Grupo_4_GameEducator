@@ -45,6 +45,9 @@ services:
       # AF: fila de treinamento + token das ferramentas do agente
       RABBITMQ_HOST: rabbitmq
       AGENTE_TOKEN: ${AGENTE_TOKEN:-dev-token-agente}
+      # AF: Spring AI no Core (feedback). Sem chave o Core sobe normal e o feedback sai por regra.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
     ports:
       - "8080:8080"
     depends_on:

@@ -23,7 +23,7 @@ class FronteirasModulosTest {
 
     private static final List<String> MODULOS =
             List.of("aluno", "cursos", "moedas", "ranking", "conquistas", "iot", "recomendacao", "notificacoes",
-                    "classificacao", "treinamento", "agentes");
+                    "classificacao", "treinamento", "agentes", "feedback");
 
     /** Quem cada modulo PODE conhecer (alem de si mesmo). */
     private static final Map<String, List<String>> PERMITIDO = Map.ofEntries(
@@ -39,6 +39,8 @@ class FronteirasModulosTest {
             Map.entry("treinamento", List.of()),
             // AF: o agente so usa contratos publicos de aluno, classificacao e recomendacao
             Map.entry("agentes", List.of("aluno", "classificacao", "recomendacao")),
+            // AF / Spring AI: o feedback usa os dados do aluno e o nivel da classificacao
+            Map.entry("feedback", List.of("aluno", "classificacao")),
             Map.entry("notificacoes", List.of("cursos")));
 
     // ---- D1: modulos
@@ -106,4 +108,10 @@ class FronteirasModulosTest {
                 .because("a aplicacao nao pode depender de JPA/Spring Data")
                 .check(classes);
     }
+
+    @ArchTest
+    static final ArchRule llmSoNosAdapters = noClasses()
+            .that().resideInAnyPackage("..application..", "..domain..", "..api..")
+            .should().dependOnClassesThat().resideInAnyPackage("org.springframework.ai..", "com.google.genai..")
+            .because("AF / Spring AI: o LLM e detalhe de infraestrutura; so o internal (adapter) conhece o Spring AI");
 }

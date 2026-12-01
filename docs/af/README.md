@@ -14,6 +14,7 @@ Esta PoC evolui o monólito modular do B1 para atender **os dois estudos de caso
 | **RF03** Recomendação com RAG | Busca TF-IDF nos documentos institucionais (`ia-service/documentos/`) + geração com **Gemini**; a resposta traz as fontes usadas | `ia-service/app/rag.py`, `GET /api/alunos/{id}/recomendacoes-rag` |
 | **RF04** Agente de IA com autorização | O colaborador autoriza o agente; o agente usa 3 ferramentas do Core (contexto, competência, recomendações) | `agentes/`, `ia-service/app/agente.py` |
 | **RF05** Status do treino | `POST /api/ml/treinamentos` → **202** com `id`; `GET /api/ml/treinamentos/{id}` mostra PENDENTE → CONCLUIDO/FALHOU com acurácia e F1 | `treinamento/`, `ia-service/app/worker.py` |
+| **Extra — Spring AI** Feedback personalizado de desempenho | O **Core** junta os dados do aluno e o nível de competência (classificação) e pede ao Gemini, via **Spring AI `ChatClient`**, um feedback de até 5 frases com pontos fortes e próximos passos. Sem chave, com erro ou timeout: texto por regra de domínio (`degradado: true`, `origem: FALLBACK_REGRA`) | `feedback/`, `GET /api/alunos/{id}/feedback-ia?nota=` |
 | **RNF01** p95 ≤ 2 s com 300 usuários | Inferência em memória, timeouts curtos e fallback; medido com k6 | `carga/af-300-usuarios.js` |
 | **RNF02** Treino aceito com ML fora | Quem publica na fila é o **Core**; fila durável + mensagem persistente: com o `ml-worker` parado o pedido é aceito e espera na fila | `treinamento/internal/RabbitTreinamentoPublisher` |
 | **RNF03** Proteção de dados e acesso do agente | Consentimento (padrão: negado), token próprio do agente, dados mínimos, auditoria de todo acesso (permitido ou negado) | `agentes/application/AgenteAppService` |
@@ -33,7 +34,7 @@ C4Container
     Person(ops, "Equipe de operação")
 
     System_Boundary(s, "GameEducator") {
-        Container(core, "Core", "Java 21 + Spring Boot 4", "Módulos: aluno, cursos, moedas, ranking... + classificacao, recomendacao (RAG), agentes, treinamento")
+        Container(core, "Core", "Java 21 + Spring Boot 4 + Spring AI", "Módulos: aluno, cursos, moedas, ranking... + classificacao, recomendacao (RAG), agentes, treinamento, feedback (Spring AI)")
         ContainerDb(db, "PostgreSQL", "16", "Dados transacionais")
         Container(ia, "ia-service", "Python + FastAPI", "/classificar (modelo em memória), /rag/recomendar, /agente/orientar")
         Container(worker, "ml-worker", "Python + scikit-learn", "Consome a fila e treina o modelo")
@@ -53,7 +54,8 @@ C4Container
     Rel(mq, core, "Entrega resultado", "AMQP")
     Rel(worker, vol, "Grava modelo (escrita atômica)")
     Rel(ia, vol, "Recarrega modelo novo")
-    Rel(ia, gemini, "Gera texto", "HTTPS")
+    Rel(ia, gemini, "RAG e agente", "HTTPS (google-genai)")
+    Rel(core, gemini, "Feedback de desempenho", "HTTPS (Spring AI ChatClient) + timeout + fallback")
     Rel(obs, core, "Coleta", "/actuator/prometheus")
     Rel(ops, obs, "Visualiza")
 ```
@@ -98,6 +100,14 @@ C4Container
 - **Decisão:** treino (`ml-worker`) e IA (`ia-service`) rodam em containers próprios, com limites de CPU e memória no compose. O Core fala com a IA por HTTP com timeout e fallback, e com o treino só por fila. Os módulos novos são separados e verificados por ArchUnit (`treinamento` não conhece nenhum módulo transacional). O ranking passou a usar leitura leve (`listarResumos`), sem carregar as coleções do aluno (N+1 medido no D6).
 - **Consequências:** (+) pico de IA não afeta o transacional e cada parte escala sozinha (`--scale ml-worker=N`); (−) mais containers para operar.
 
+### ADR-AF5 — Spring AI no Core (LLM nos dois lados)
+
+- **Contexto:** a disciplina exige Spring AI, e até aqui o LLM só era chamado pelo Python. Faltava um requisito que fosse do próprio Core.
+- **Decisão:** novo módulo `feedback` no Core: `GET /api/alunos/{id}/feedback-ia?nota=` junta os dados do aluno e o nível de competência e pede ao Gemini um feedback curto via **Spring AI `ChatClient`** (`spring-ai-starter-model-google-genai`, Spring AI **2.0.3**, a linha compilada contra o Spring Boot 4.1; a 2.1 já usa o Boot 4.2). Hexagonal: a porta `GeradorTextoPort` fica em `application`, e o adapter `SpringAiGeradorTexto` em `internal`. Uma regra ArchUnit impede `api`, `application` e `domain` de usar o Spring AI. As autoconfigurações do Google GenAI exigem a chave na subida, por isso ficam desligadas (`spring.ai.model.chat=none`) e o `ChatClient` só é criado quando `GEMINI_API_KEY` tem valor (`GeminiSpringAiConfig`). Sem chave, com erro (404/503) ou timeout (10 s, sem novas tentativas), o domínio monta o feedback por regra (`degradado: true`).
+- **Por que LLM nos dois lados:** o **Python** continua com o RAG e o agente, porque lá estão a recuperação TF-IDF (scikit-learn), os documentos e o laço de ferramentas do agente; levar isso para Java duplicaria a base de conhecimento. O **Core** usa Spring AI quando a geração depende só de dados que ele já tem (aluno + nível): evita um salto de rede extra até o ia-service e o feedback não depende dele estar no ar.
+- **Alternativas:** mover todo o LLM para o Spring AI (reescrever RAG e agente em Java); chamar o ia-service também para o feedback (mais um ponto de falha e sem Spring AI).
+- **Consequências:** (+) requisito atendido com a integração oficial do Spring AI, testável com mock do `ChatClient` e sem quebrar a subida sem chave; (−) dois clientes de LLM para manter (SDK `google-genai` no Python e Spring AI no Java), com o mesmo `GEMINI_MODEL` e a mesma chave.
+
 ## 5. Como rodar
 
 ```bash
@@ -120,6 +130,7 @@ docker compose up --build
 4. **RNF02:** `docker compose stop ml-worker` → `POST /api/ml/treinamentos` continua 202 (PENDENTE); no RabbitMQ a fila `ml.treinamento.solicitado` mostra 1 mensagem; `docker compose start ml-worker` → vira CONCLUIDO.
 5. **RF03:** `GET /api/alunos/1/recomendacoes-rag?interesses=backend` → texto do Gemini + `fontes` (sem chave: só trechos, `degradado: true`).
 6. **RF04/RNF03:** `POST /api/alunos/1/orientacao` sem consentimento → **403**; `PUT /api/alunos/1/consentimento-agente` `{"permitido": true}` → `POST /orientacao` devolve plano + passos; `GET /api/alunos/1/auditoria-agente` lista os acessos.
-7. **RNF03 (token):** `curl http://localhost:8080/api/agente/alunos/1/contexto` sem header → **401**, e aparece "token invalido" na auditoria.
-8. **RNF01 + Caso 2:** `docker compose --profile carga run --rm k6` → print do resumo com os thresholds `grupo:ia` (p95 < 2 s) e `grupo:transacional` (p95 < 300 ms) + painéis AF no Grafana.
-9. **Qualidade:** `mvn clean verify` com 100% (JaCoCo) e ArchUnit verde; `pytest` do ia-service.
+7. **Spring AI:** `GET /api/alunos/1/feedback-ia?nota=8` → `origem: "SPRING_AI"` e `modelo: "gemini-3.8-flash"` (sem chave: `origem: "FALLBACK_REGRA"`, `degradado: true`).
+8. **RNF03 (token):** `curl http://localhost:8080/api/agente/alunos/1/contexto` sem header → **401**, e aparece "token invalido" na auditoria.
+9. **RNF01 + Caso 2:** `docker compose --profile carga run --rm k6` → print do resumo com os thresholds `grupo:ia` (p95 < 2 s) e `grupo:transacional` (p95 < 300 ms) + painéis AF no Grafana.
+10. **Qualidade:** `mvn clean verify` com 100% (JaCoCo) e ArchUnit verde; `pytest` do ia-service.
