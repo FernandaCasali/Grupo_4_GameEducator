@@ -22,18 +22,24 @@ class FronteirasModulosTest {
     private static final String BASE = "org.example.grupo_4_gameeducator";
 
     private static final List<String> MODULOS =
-            List.of("aluno", "cursos", "moedas", "ranking", "conquistas", "iot", "recomendacao", "notificacoes");
+            List.of("aluno", "cursos", "moedas", "ranking", "conquistas", "iot", "recomendacao", "notificacoes",
+                    "classificacao", "treinamento", "agentes");
 
     /** Quem cada modulo PODE conhecer (alem de si mesmo). */
-    private static final Map<String, List<String>> PERMITIDO = Map.of(
-            "aluno", List.of(),
-            "cursos", List.of("aluno"),
-            "moedas", List.of("aluno"),
-            "ranking", List.of("aluno"),
-            "conquistas", List.of("aluno"),
-            "iot", List.of(),
-            "recomendacao", List.of("aluno"),
-            "notificacoes", List.of("cursos"));
+    private static final Map<String, List<String>> PERMITIDO = Map.ofEntries(
+            Map.entry("aluno", List.of()),
+            Map.entry("cursos", List.of("aluno")),
+            Map.entry("moedas", List.of("aluno")),
+            Map.entry("ranking", List.of("aluno")),
+            Map.entry("conquistas", List.of("aluno")),
+            Map.entry("iot", List.of()),
+            Map.entry("recomendacao", List.of("aluno")),
+            Map.entry("classificacao", List.of("aluno")),
+            // AF: o treino e isolado (nao conhece nenhum modulo transacional - Caso 2)
+            Map.entry("treinamento", List.of()),
+            // AF: o agente so usa contratos publicos de aluno, classificacao e recomendacao
+            Map.entry("agentes", List.of("aluno", "classificacao", "recomendacao")),
+            Map.entry("notificacoes", List.of("cursos")));
 
     // ---- D1: modulos
     @ArchTest
@@ -72,6 +78,13 @@ class FronteirasModulosTest {
             .that().resideInAPackage(BASE + ".notificacoes..")
             .should().dependOnClassesThat().resideInAnyPackage(
                     BASE + ".cursos.application..", BASE + ".cursos.domain..");
+
+    @ArchTest
+    static final ArchRule agentesNaoAcessaPersistenciaDeAluno = noClasses()
+            .that().resideInAPackage(BASE + ".agentes..")
+            .should().dependOnClassesThat().resideInAnyPackage(
+                    BASE + ".aluno.internal..", BASE + ".aluno.domain..", "jakarta.persistence..")
+            .because("RNF03: o agente so enxerga dados pelos contratos publicos (api), nunca pelo banco");
 
     // ---- D2: Ports & Adapters
     @ArchTest
