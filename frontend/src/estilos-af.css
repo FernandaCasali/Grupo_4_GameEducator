@@ -1,0 +1,255 @@
+/* AF: estilos das telas novas. Tudo dentro de .af para nao mexer no visual do dashboard antigo. */
+
+.menu-af {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  padding: 14px 16px;
+  background: var(--tinta-clara);
+  border-bottom: 1px solid rgba(96, 51, 56, 0.12);
+}
+
+.menu-af a {
+  color: var(--pergaminho);
+  text-decoration: none;
+  font-size: 14px;
+  padding: 6px 12px;
+  border-radius: 100px;
+}
+
+.menu-af a:hover {
+  background: rgba(224, 143, 64, 0.12);
+}
+
+.menu-af a.router-link-exact-active {
+  background: var(--ouro);
+  color: var(--tinta);
+  font-weight: 600;
+}
+
+.af {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 36px 20px 80px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.af h1 {
+  font-family: 'Fraunces', serif;
+  font-size: 26px;
+  margin: 0;
+}
+
+.af h2 {
+  font-family: 'Fraunces', serif;
+  font-size: 18px;
+  font-weight: 500;
+  margin: 0 0 14px;
+}
+
+.af .descricao {
+  color: var(--texto-suave);
+  margin: 4px 0 0;
+  line-height: 1.5;
+}
+
+.af .cartao {
+  background: var(--tinta-clara);
+  border-radius: 6px;
+  padding: 24px 28px;
+  border: 1px solid rgba(228, 185, 89, 0.18);
+}
+
+.af .formulario {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.af .campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 140px;
+}
+
+.af .campo label {
+  font-size: 13px;
+  color: var(--texto-suave);
+}
+
+.af input,
+.af textarea {
+  background: var(--tinta);
+  border: 1px solid rgba(169, 180, 204, 0.4);
+  border-radius: 4px;
+  padding: 10px 12px;
+  color: var(--pergaminho);
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.af input:focus,
+.af textarea:focus {
+  outline: 2px solid var(--ouro);
+  outline-offset: 1px;
+}
+
+.af .acao {
+  background: var(--ouro);
+  color: var(--tinta);
+  border: none;
+  border-radius: 4px;
+  padding: 11px 20px;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.af .acao:hover {
+  background: var(--ouro-claro);
+}
+
+.af .acao:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.af .linha-titulo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.af .selo {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 100px;
+  border: 2px solid #4f8a5b;
+  color: #3d6e47;
+  white-space: nowrap;
+}
+
+.af .selo.degradado {
+  border-color: var(--burnt-peach);
+  color: #b4532f;
+}
+
+.af .meta {
+  font-size: 13px;
+  color: var(--texto-suave);
+}
+
+.af .texto {
+  line-height: 1.6;
+  white-space: pre-wrap;
+  margin: 0;
+}
+
+.af .erro {
+  color: #b23b3b;
+  background: rgba(236, 131, 102, 0.12);
+  border-radius: 4px;
+  padding: 10px 14px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.af .vazio {
+  color: var(--texto-suave);
+  font-size: 14px;
+  margin: 0;
+}
+
+.af .barras {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.af .barra {
+  display: grid;
+  grid-template-columns: 120px 1fr 56px;
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.af .barra-fundo {
+  height: 12px;
+  background: rgba(96, 51, 56, 0.08);
+  border-radius: 100px;
+  overflow: hidden;
+}
+
+.af .barra-valor {
+  height: 100%;
+  background: var(--ouro);
+  border-radius: 100px;
+}
+
+.af .lista {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.af .lista li {
+  padding: 10px 14px;
+  background: rgba(228, 185, 89, 0.08);
+  border-left: 2px solid var(--ouro);
+  border-radius: 2px;
+  font-size: 14px;
+}
+
+.af .tabela-rolagem {
+  overflow-x: auto;
+}
+
+.af table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.af th,
+.af td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(96, 51, 56, 0.1);
+  white-space: nowrap;
+}
+
+.af th {
+  color: var(--texto-suave);
+  font-weight: 500;
+}
+
+.af .status-PENDENTE { color: #a8661c; font-weight: 600; }
+.af .status-CONCLUIDO { color: #3d6e47; font-weight: 600; }
+.af .status-FALHOU { color: #b23b3b; font-weight: 600; }
+
+.af .interruptor {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.af .interruptor input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ouro);
+}

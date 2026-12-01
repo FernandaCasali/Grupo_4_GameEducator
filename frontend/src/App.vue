@@ -1,9 +1,14 @@
 <script setup>
-import AlunoDashboard from './components/AlunoDashboard.vue'
+import { rotas } from './router.js'
+
+const menu = rotas.filter(r => r.meta?.titulo)
 </script>
 
 <template>
-  <AlunoDashboard />
+  <nav class="menu-af" aria-label="Telas">
+    <RouterLink v-for="r in menu" :key="r.name" :to="r.path">{{ r.meta.titulo }}</RouterLink>
+  </nav>
+  <RouterView />
 </template>
 
 <style>
@@ -18,12 +23,12 @@ import AlunoDashboard from './components/AlunoDashboard.vue'
   --eggshell: #F1E8D7;
 
   /* mapeamento semantico usado no componente */
-  --tinta: var(--eggshell);          /* fundo da pagina — bege */
-  --tinta-clara: #FBF6EC;            /* fundo dos cartoes — bege mais claro */
-  --pergaminho: var(--wine-plum);    /* texto principal — vinho/roxo escuro (legivel no bege) */
-  --texto-suave: #8A6E86;            /* texto secundario — roxo acinzentado */
-  --ouro: var(--golden-apricot);     /* acao principal — laranja */
-  --ouro-claro: var(--lilac);        /* marca / destaques — lilas */
+  --tinta: var(--eggshell);          /* fundo da pagina - bege */
+  --tinta-clara: #FBF6EC;            /* fundo dos cartoes - bege mais claro */
+  --pergaminho: var(--wine-plum);    /* texto principal - vinho/roxo escuro (legivel no bege) */
+  --texto-suave: #8A6E86;            /* texto secundario - roxo acinzentado */
+  --ouro: var(--golden-apricot);     /* acao principal - laranja */
+  --ouro-claro: var(--lilac);        /* marca / destaques - lilas */
   --detalhe-verde: var(--dark-teal); /* verde/teal apenas em detalhes */
 }
 
