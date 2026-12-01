@@ -1,7 +1,8 @@
 <script setup>
 import { ref, computed } from 'vue'
 
-const API_URL = 'http://localhost:8080/api/alunos'
+// AF: o front fala com o API Gateway (ponto unico de entrada); VITE_API_URL troca o endereco no build
+const API_URL = `${import.meta.env.VITE_API_URL ?? 'http://localhost:8088'}/api/alunos`
 
 const alunoId = ref(null)
 const aluno = ref(null)
