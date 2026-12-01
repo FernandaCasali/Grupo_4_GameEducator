@@ -67,7 +67,7 @@ def criar_gerador():
     chave = os.getenv("GEMINI_API_KEY", "").strip()
     if not chave:
         return None
-    return GeradorGemini(chave, os.getenv("GEMINI_MODEL", "gemini-2.5-flash"))
+    return GeradorGemini(chave, os.getenv("GEMINI_MODEL", "gemini-3.8-flash"))
 
 
 def resposta_sem_llm(trechos: list[Trecho]) -> str:

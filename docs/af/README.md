@@ -80,9 +80,10 @@ C4Container
 ### ADR-AF2 — RAG com TF-IDF + Gemini, com modo degradado
 
 - **Contexto:** RF03 pede recomendações baseadas em documentos institucionais; RNF05 pede baixo custo.
-- **Decisão:** recuperação TF-IDF (scikit-learn) por parágrafo nos documentos de `ia-service/documentos/`, top-3 trechos no prompt, geração com Gemini (`gemini-2.5-flash`) via `google-genai`. Sem `GEMINI_API_KEY`, ou se o Gemini falhar, a resposta traz só os trechos encontrados (`degradado: true`).
+- **Decisão:** recuperação TF-IDF (scikit-learn) por parágrafo nos documentos de `ia-service/documentos/`, top-3 trechos no prompt, geração com Gemini (`gemini-3.8-flash`) via `google-genai`. Sem `GEMINI_API_KEY`, ou se o Gemini falhar, a resposta traz só os trechos encontrados (`degradado: true`).
 - **Alternativas:** banco vetorial + embeddings (melhor para muitos documentos, mas mais custo e infraestrutura); LLM local (custo de hardware).
 - **Consequências:** (+) barato, sem infraestrutura nova, as fontes sempre aparecem (rastreável); (−) TF-IDF não entende sinônimos, e a troca para embeddings fica atrás da mesma interface.
+- **Incidentes reais nos testes:** o provedor de LLM falhou de dois jeitos: modelo descontinuado (`gemini-2.5-flash` passou a responder **404 NOT_FOUND** para contas novas, e o padrão foi trocado para `gemini-3.8-flash`) e sobrecarga do provedor (**503 UNAVAILABLE**). Nos dois casos o sistema respondeu em modo degradado (`degradado: true`, só os trechos dos documentos), sem erro para o usuário, o que confirma na prática a decisão de degradar em vez de falhar.
 
 ### ADR-AF3 — Agente com ferramentas no Core, token próprio, consentimento e auditoria
 

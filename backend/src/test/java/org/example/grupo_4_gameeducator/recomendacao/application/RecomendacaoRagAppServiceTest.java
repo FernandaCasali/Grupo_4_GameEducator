@@ -35,7 +35,7 @@ class RecomendacaoRagAppServiceTest {
             interessesRecebidos.set(interesses);
             cursosRecebidos.set(cursos);
             return new RespostaRag("Faca a trilha Backend", List.of(new Fonte("catalogo-de-trilhas.md", "Backend...", 0.7)),
-                    false, "gemini-2.5-flash");
+                    false, "gemini-3.8-flash");
         };
 
         var resp = new RecomendacaoRagAppService(alunos, rag).recomendar(alunoId, "backend");
@@ -44,7 +44,7 @@ class RecomendacaoRagAppServiceTest {
         assertEquals("catalogo-de-trilhas.md", resp.fontes().get(0).documento());
         assertEquals(0.7, resp.fontes().get(0).score());
         assertEquals(RecomendacaoRagAppService.ORIGEM_RAG, resp.origem());
-        assertEquals("gemini-2.5-flash", resp.modelo());
+        assertEquals("gemini-3.8-flash", resp.modelo());
         assertFalse(resp.degradado());
         assertEquals("backend", interessesRecebidos.get());
         assertEquals(List.of("Logica"), cursosRecebidos.get());

@@ -42,7 +42,7 @@ class IaServiceRecomendadorRagTest {
     @Test
     void enviaOsDadosEInterpretaAResposta() throws Exception {
         String url = subir(200, "{\"resposta\":\"Trilha Backend\",\"fontes\":[{\"documento\":\"catalogo-de-trilhas.md\","
-                + "\"trecho\":\"Backend...\",\"score\":0.61}],\"degradado\":false,\"modelo\":\"gemini-2.5-flash\"}");
+                + "\"trecho\":\"Backend...\",\"score\":0.61}],\"degradado\":false,\"modelo\":\"gemini-3.8-flash\"}");
 
         var r = new IaServiceRecomendadorRag(url, 1000).recomendar(1L, "backend", List.of("Logica"));
 
@@ -50,7 +50,7 @@ class IaServiceRecomendadorRagTest {
         assertEquals("catalogo-de-trilhas.md", r.fontes().get(0).documento());
         assertEquals(0.61, r.fontes().get(0).score());
         assertFalse(r.degradado());
-        assertEquals("gemini-2.5-flash", r.modelo());
+        assertEquals("gemini-3.8-flash", r.modelo());
         assertTrue(corpoRecebido.get().contains("\"interesses\":\"backend\""));
         assertTrue(corpoRecebido.get().contains("\"cursosConcluidos\":[\"Logica\"]"));
     }
