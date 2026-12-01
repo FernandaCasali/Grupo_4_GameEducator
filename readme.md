@@ -162,6 +162,16 @@ Acesse http://localhost:5173 (o backend precisa estar rodando em paralelo).
 O `Jenkinsfile` na raiz testa em paralelo o Core (JUnit + ArchUnit + cobertura mínima de 100%), o `ia-service` e o `iot-gateway` (pytest).
 Detalhes no `docs/arquitetura/README.md`, Desafio 6 (ADR-006).
 
+### AF (PoC de IA): classificação, RAG com Gemini, agente e treino assíncrono
+
+    cp .env.example .env      # opcional: GEMINI_API_KEY (sem ela o RAG e o agente respondem em modo degradado)
+    docker compose up --build
+
+- RabbitMQ: http://localhost:15672 (`guest` / `guest`)
+- ia-service: http://localhost:8000/docs
+- Teste de carga (300 usuários): `docker compose --profile carga run --rm k6`
+- Requisitos, C4, ASRs, ADRs e roteiro de evidências: `docs/af/README.md`
+
 ## Como executar os testes
 
 Dentro da pasta backend/ (onde fica o Maven Wrapper):
